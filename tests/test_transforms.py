@@ -1,5 +1,3 @@
-# pyright: reportMissingImports=false, reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportAny=false, reportMissingTypeArgument=false, reportGeneralTypeIssues=false, reportUnusedImport=false
-
 import json
 import pathlib
 import sys
@@ -9,7 +7,7 @@ from typing import cast
 
 sys.path.insert(0, str(pathlib.Path("src").resolve()))
 
-from resultadosonpe.models import Participante
+from resultadosonpe.models import Candidate
 from resultadosonpe.transforms import (
     extract_display_name,
     format_percentage,
@@ -18,7 +16,6 @@ from resultadosonpe.transforms import (
     top_n,
     truncate_name,
 )
-
 
 FIXTURES = pathlib.Path("tests/fixtures")
 
@@ -30,66 +27,84 @@ def _load_fixture(name: str) -> dict[str, object]:
     )
 
 
-def _build_participantes(name: str) -> list[Participante]:
+def _build_candidates(
+    name: str,
+) -> list[Candidate]:
     payload = _load_fixture(name)
     items = cast(list[Mapping[str, object]], payload["data"])
-    participantes = [Participante.from_dict(item) for item in items]
-    return participantes
+    return [Candidate.from_dict(item) for item in items]
 
 
 class TestTopN:
-    def test_returns_empty_when_input_empty(self):
+    def test_returns_empty_when_input_empty(
+        self,
+    ) -> None:
         assert top_n([], n=10) == []
 
-    def test_returns_exactly_n_items_when_available(self):
-        participantes = _build_participantes("onpe-api-participantes-presidencial.json")
+    def test_returns_exactly_n_items(self) -> None:
+        pres_fixture = "onpe-api-participantes-presidencial.json"
+        candidates = _build_candidates(pres_fixture)
 
-        result = top_n(participantes, n=10)
+        result = top_n(candidates, n=10)
 
         assert len(result) == 10
 
-    def test_returns_all_when_fewer_than_n(self):
-        participantes = _build_participantes(
+    def test_returns_all_when_fewer_than_n(
+        self,
+    ) -> None:
+        candidates = _build_candidates(
             "onpe-api-participantes-presidencial.json"
         )[:5]
 
-        result = top_n(participantes, n=10)
+        result = top_n(candidates, n=10)
 
         assert len(result) == 5
 
-    def test_sorts_descending_by_total_votos_validos(self):
-        participantes = _build_participantes("onpe-api-participantes-presidencial.json")
+    def test_sorts_descending_by_total_valid_votes(
+        self,
+    ) -> None:
+        candidates = _build_candidates(
+            "onpe-api-participantes-presidencial.json"
+        )
 
-        result = top_n(participantes, n=10)
+        result = top_n(candidates, n=10)
 
-        def votos(participante: Participante) -> int:
-            return participante.total_votos_validos
+        def votes(c: Candidate) -> int:
+            return c.total_valid_votes
 
         assert result == sorted(
             result,
-            key=votos,
+            key=votes,
             reverse=True,
         )
-        assert result[0].total_votos_validos == max(votos(p) for p in participantes)
+        max_votes = max(votes(c) for c in candidates)
+        assert result[0].total_valid_votes == max_votes
 
 
 class TestTruncateName:
-    def test_truncates_when_name_is_longer_than_max_len(self):
-        name = "PRIMERO LA GENTE – COMUNIDAD, ECOLOGÍA, LIBERTAD Y PROGRESO"
+    def test_truncates_long_name(self) -> None:
+        long_name = (
+            "PRIMERO LA GENTE – COMUNIDAD, ECOLOGÍA, LIBERTAD Y PROGRESO"
+        )
+        name = long_name
 
         result = truncate_name(name, max_len=25)
 
         assert len(result) == 25
-        assert result.endswith("…")
+        assert result.endswith("\u2026")
 
-    def test_does_not_truncate_when_name_exactly_max_len(self):
+    def test_does_not_truncate_exact_max_len(
+        self,
+    ) -> None:
         name = "A" * 25
 
         result = truncate_name(name, max_len=25)
 
         assert result == name
 
-    def test_does_not_truncate_when_name_shorter_than_max_len(self):
+    def test_does_not_truncate_short_name(
+        self,
+    ) -> None:
         name = "FUERZA POPULAR"
 
         result = truncate_name(name, max_len=25)
@@ -98,67 +113,81 @@ class TestTruncateName:
 
 
 class TestExtractDisplayName:
-    def test_extracts_shorter_name_for_presidential_candidate(self):
-        participantes = _build_participantes("onpe-api-participantes-presidencial.json")
-        candidato = next(p for p in participantes if p.nombre_candidato is not None)
+    def test_extracts_shorter_name_for_candidate(
+        self,
+    ) -> None:
+        candidates = _build_candidates(
+            "onpe-api-participantes-presidencial.json"
+        )
+        candidate = next(c for c in candidates if c.candidate_name is not None)
 
-        result = extract_display_name(candidato)
+        result = extract_display_name(candidate)
 
         assert result
-        assert len(result) < len(candidato.nombre_candidato or "")
+        assert len(result) < len(candidate.candidate_name or "")
 
-    def test_uses_last_two_words_for_long_candidate_name(self):
-        participante = Participante(
-            nombre_agrupacion_politica="X",
-            codigo_agrupacion_politica=1,
-            total_votos_validos=100,
-            porcentaje_votos_validos=10.0,
-            porcentaje_votos_emitidos=8.0,
-            nombre_candidato="RAFAEL BERNARDO LÓPEZ ALIAGA CAZORLA",
+    def test_uses_last_two_words_for_long_name(
+        self,
+    ) -> None:
+        candidate = Candidate(
+            party_name="X",
+            party_code=1,
+            total_valid_votes=100,
+            valid_votes_pct=10.0,
+            votes_cast_pct=8.0,
+            candidate_name=("RAFAEL BERNARDO L\u00d3PEZ ALIAGA CAZORLA"),
         )
 
-        result = extract_display_name(participante)
+        result = extract_display_name(candidate)
 
         assert result == "ALIAGA CAZORLA"
 
-    def test_uses_last_word_for_two_word_candidate_name(self):
-        participante = Participante(
-            nombre_agrupacion_politica="X",
-            codigo_agrupacion_politica=1,
-            total_votos_validos=100,
-            porcentaje_votos_validos=10.0,
-            porcentaje_votos_emitidos=8.0,
-            nombre_candidato="KEIKO FUJIMORI",
+    def test_uses_last_word_for_two_word_name(
+        self,
+    ) -> None:
+        candidate = Candidate(
+            party_name="X",
+            party_code=1,
+            total_valid_votes=100,
+            valid_votes_pct=10.0,
+            votes_cast_pct=8.0,
+            candidate_name="KEIKO FUJIMORI",
         )
 
-        result = extract_display_name(participante)
+        result = extract_display_name(candidate)
 
         assert result == "FUJIMORI"
 
-    def test_returns_truncated_party_name_when_no_candidate(self):
-        participantes = _build_participantes("onpe-api-participantes-senadores.json")
-        partido = participantes[0]
+    def test_returns_truncated_party_when_no_candidate(
+        self,
+    ) -> None:
+        candidates = _build_candidates("onpe-api-participantes-senadores.json")
+        party = candidates[0]
 
-        result = extract_display_name(partido)
+        result = extract_display_name(party)
 
-        assert result == truncate_name(partido.nombre_agrupacion_politica)
+        assert result == truncate_name(party.party_name)
 
 
 class TestFormatting:
-    def test_format_percentage_to_two_decimals_with_suffix(self):
+    def test_format_percentage(self) -> None:
         assert format_percentage(24.707) == "24.71%"
 
-    def test_format_timestamp_dd_mm_yyyy_hh_mm(self):
+    def test_format_timestamp_dd_mm_yyyy_hh_mm(
+        self,
+    ) -> None:
         dt = datetime(2026, 4, 12, 19, 0)
 
         assert format_timestamp(dt) == "12/04/2026 19:00"
 
 
 class TestPrepareChartData:
-    def test_prepare_chart_data_returns_labels_and_values(self):
-        participantes = _build_participantes("onpe-api-participantes-presidencial.json")
+    def test_returns_labels_and_values(self) -> None:
+        candidates = _build_candidates(
+            "onpe-api-participantes-presidencial.json"
+        )
 
-        labels, values = prepare_chart_data(participantes, n=10)
+        labels, values = prepare_chart_data(candidates, n=10)
 
         assert len(labels) == 10
         assert len(values) == 10
@@ -166,7 +195,7 @@ class TestPrepareChartData:
         assert all(isinstance(label, str) for label in labels)
         assert all(isinstance(value, int) for value in values)
 
-    def test_prepare_chart_data_handles_empty_input(self):
+    def test_handles_empty_input(self) -> None:
         labels, values = prepare_chart_data([], n=10)
 
         assert labels == []

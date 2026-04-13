@@ -1,5 +1,3 @@
-# pyright: reportMissingImports=false, reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false, reportAny=false, reportMissingTypeArgument=false, reportGeneralTypeIssues=false, reportUnusedImport=false
-
 import json
 import pathlib
 import sys
@@ -9,13 +7,12 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path("src").resolve()))
 
 from resultadosonpe.models import (
-    Eleccion,
-    Participante,
-    ProcesoElectoral,
-    ResultadoEleccion,
-    Totales,
+    Candidate,
+    Election,
+    ElectionResult,
+    ElectoralProcess,
+    Totals,
 )
-
 
 FIXTURES = pathlib.Path("tests/fixtures")
 
@@ -24,130 +21,141 @@ def _load_fixture(name: str) -> dict[str, Any]:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
-class TestProcesoElectoral:
-    def test_parse_from_fixture(self):
+class TestElectoralProcess:
+    def test_parse_from_fixture(self) -> None:
         payload = _load_fixture("onpe-api-proceso-activo.json")
-        proceso = ProcesoElectoral.from_dict(payload["data"])
+        process = ElectoralProcess.from_dict(payload["data"])
 
-        assert proceso.id == 2
-        assert isinstance(proceso.nombre, str)
-        assert proceso.id_eleccion_principal == 10
-        assert proceso.tipo_proceso_electoral == "bicameralidad"
+        assert process.id == 2
+        assert isinstance(process.name, str)
+        assert process.main_election_id == 10
+        assert process.electoral_process_type == "bicameralidad"
 
-    def test_fecha_proceso_is_datetime(self):
+    def test_process_date_is_datetime(self) -> None:
         payload = _load_fixture("onpe-api-proceso-activo.json")
-        proceso = ProcesoElectoral.from_dict(payload["data"])
+        process = ElectoralProcess.from_dict(payload["data"])
 
-        assert isinstance(proceso.fecha_proceso, datetime)
+        assert isinstance(process.process_date, datetime)
 
 
-class TestEleccion:
-    def test_parse_list_from_fixture(self):
+class TestElection:
+    def test_parse_list_from_fixture(self) -> None:
         payload = _load_fixture("onpe-api-elecciones.json")
-        elecciones = [Eleccion.from_dict(item) for item in payload["data"]]
+        elections = [Election.from_dict(item) for item in payload["data"]]
 
-        assert len(elecciones) > 0
-        principal = next(e for e in elecciones if e.id_eleccion == 10)
-        assert principal.es_principal is True
+        assert len(elections) > 0
+        main = next(e for e in elections if e.election_id == 10)
+        assert main.is_main is True
 
-    def test_fields_present(self):
+    def test_fields_present(self) -> None:
         payload = _load_fixture("onpe-api-elecciones.json")
-        eleccion = Eleccion.from_dict(payload["data"][1])
+        election = Election.from_dict(payload["data"][1])
 
-        assert hasattr(eleccion, "id")
-        assert hasattr(eleccion, "nombre")
-        assert hasattr(eleccion, "id_eleccion")
-        assert hasattr(eleccion, "url")
-        assert hasattr(eleccion, "es_principal")
+        assert hasattr(election, "id")
+        assert hasattr(election, "name")
+        assert hasattr(election, "election_id")
+        assert hasattr(election, "url")
+        assert hasattr(election, "is_main")
 
 
-class TestTotales:
-    def test_parse_from_fixture(self):
+class TestTotals:
+    def test_parse_from_fixture(self) -> None:
         payload = _load_fixture("onpe-api-totales-presidencial.json")
-        totales = Totales.from_dict(payload["data"])
+        totals = Totals.from_dict(payload["data"])
 
-        assert totales.total_actas == 92766
-        assert isinstance(totales.contabilizadas, int)
-        assert isinstance(totales.actas_contabilizadas, float)
+        assert totals.total_records == 92766
+        assert isinstance(totals.tallied_count, int)
+        assert isinstance(totals.tallied_records_pct, float)
 
-    def test_fecha_actualizacion_is_datetime(self):
+    def test_last_updated_is_datetime(self) -> None:
         payload = _load_fixture("onpe-api-totales-presidencial.json")
-        totales = Totales.from_dict(payload["data"])
+        totals = Totals.from_dict(payload["data"])
 
-        assert isinstance(totales.fecha_actualizacion, datetime)
+        assert isinstance(totals.last_updated, datetime)
 
-    def test_total_votos_fields(self):
+    def test_total_votes_fields(self) -> None:
         payload = _load_fixture("onpe-api-totales-presidencial.json")
-        totales = Totales.from_dict(payload["data"])
+        totals = Totals.from_dict(payload["data"])
 
-        assert isinstance(totales.total_votos_emitidos, int)
-        assert isinstance(totales.total_votos_validos, int)
+        assert isinstance(totals.total_votes_cast, int)
+        assert isinstance(totals.total_valid_votes, int)
 
 
-class TestParticipante:
-    def test_parse_presidential_with_candidate_name(self):
+class TestCandidate:
+    def test_parse_presidential_with_candidate_name(
+        self,
+    ) -> None:
         payload = _load_fixture("onpe-api-participantes-presidencial.json")
-        participante = Participante.from_dict(payload["data"][0])
+        candidate = Candidate.from_dict(payload["data"][0])
 
-        assert isinstance(participante.nombre_candidato, str)
-        assert hasattr(participante, "total_votos_validos")
-        assert hasattr(participante, "porcentaje_votos_validos")
-        assert hasattr(participante, "porcentaje_votos_emitidos")
+        assert isinstance(candidate.candidate_name, str)
+        assert hasattr(candidate, "total_valid_votes")
+        assert hasattr(candidate, "valid_votes_pct")
+        assert hasattr(candidate, "votes_cast_pct")
 
-    def test_parse_congressional_no_candidate_name(self):
+    def test_parse_congressional_no_candidate_name(
+        self,
+    ) -> None:
         payload = _load_fixture("onpe-api-participantes-senadores.json")
-        participante = Participante.from_dict(payload["data"][0])
+        candidate = Candidate.from_dict(payload["data"][0])
 
-        assert participante.nombre_candidato is None
-        assert isinstance(participante.nombre_agrupacion_politica, str)
+        assert candidate.candidate_name is None
+        assert isinstance(candidate.party_name, str)
 
-    def test_parse_all_presidential_candidates(self):
+    def test_parse_all_presidential_candidates(
+        self,
+    ) -> None:
         payload = _load_fixture("onpe-api-participantes-presidencial.json")
-        participantes = [Participante.from_dict(item) for item in payload["data"]]
+        candidates = [Candidate.from_dict(item) for item in payload["data"]]
 
-        assert len(participantes) == 36
+        assert len(candidates) == 36
 
 
-class TestResultadoEleccion:
-    def test_composite_model(self):
-        totales_payload = _load_fixture("onpe-api-totales-presidencial.json")
-        participantes_payload = _load_fixture(
-            "onpe-api-participantes-presidencial.json"
-        )
-        model = ResultadoEleccion(
+class TestElectionResult:
+    def test_composite_model(self) -> None:
+        fixture_name = "onpe-api-totales-presidencial.json"
+        totals_payload = _load_fixture(fixture_name)
+        fixture_name_cand = "onpe-api-participantes-presidencial.json"
+        candidates_payload = _load_fixture(fixture_name_cand)
+        model = ElectionResult(
             election_id=10,
-            totales=Totales.from_dict(totales_payload["data"]),
-            participantes=[
-                Participante.from_dict(item)
-                for item in participantes_payload["data"][:2]
+            totals=Totals.from_dict(totals_payload["data"]),
+            candidates=[
+                Candidate.from_dict(item)
+                for item in candidates_payload["data"][:2]
             ],
         )
 
         assert model.election_id == 10
-        assert model.totales is not None
-        assert len(model.participantes) == 2
+        assert model.totals is not None
+        assert len(model.candidates) == 2
 
 
 class TestEdgeCases:
-    def test_empty_participantes_list(self):
-        empty = {"success": True, "data": []}
-        result = [Participante.from_dict(d) for d in empty["data"]]
+    def test_empty_candidates_list(self) -> None:
+        empty: dict[str, Any] = {
+            "success": True,
+            "data": [],
+        }
+        result = [Candidate.from_dict(d) for d in empty["data"]]
 
         assert result == []
 
-    def test_missing_optional_candidate_name(self):
-        raw = {
+    def test_missing_optional_candidate_name(
+        self,
+    ) -> None:
+        raw: dict[str, Any] = {
             "nombreAgrupacionPolitica": "FUERZA POPULAR",
             "codigoAgrupacionPolitica": 8,
             "totalVotosValidos": 327,
             "porcentajeVotosValidos": 11.625,
             "porcentajeVotosEmitidos": 9.802,
         }
-        participante = Participante.from_dict(raw)
+        candidate = Candidate.from_dict(raw)
 
-        assert participante.nombre_candidato is None
+        assert candidate.candidate_name is None
 
-    def test_timestamp_conversion(self):
+    def test_timestamp_conversion(self) -> None:
         ts_ms = 1776038405499
         converted = datetime.fromtimestamp(ts_ms / 1000)
 

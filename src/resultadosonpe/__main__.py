@@ -1,4 +1,13 @@
-from .app import ElectionApp
+from .i18n import set_locale
 
 
-ElectionApp().run()
+def main() -> None:
+    set_locale()
+
+    from .app import ElectionApp
+
+    ElectionApp().run()
+
+
+if __name__ == "__main__":
+    main()

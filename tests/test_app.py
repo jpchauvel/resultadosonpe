@@ -1,5 +1,3 @@
-# pyright: reportMissingImports=false, reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportAny=false, reportMissingTypeArgument=false, reportGeneralTypeIssues=false, reportUnusedImport=false
-
 from __future__ import annotations
 
 import pathlib
@@ -12,49 +10,49 @@ import pytest
 sys.path.insert(0, str(pathlib.Path("src").resolve()))
 
 from resultadosonpe.app import ElectionApp
-from resultadosonpe.models import Participante, Totales
+from resultadosonpe.models import Candidate, Totals
 from resultadosonpe.widgets import ElectionChart
 
 
-def _fake_participantes() -> list[Participante]:
+def _fake_candidates() -> list[Candidate]:
     return [
-        Participante(
-            nombre_agrupacion_politica="AGRUPACIÓN A",
-            codigo_agrupacion_politica=1,
-            nombre_candidato="ANA PÉREZ",
-            dni_candidato="00000001",
-            total_votos_validos=1000,
-            porcentaje_votos_validos=50.0,
-            porcentaje_votos_emitidos=45.0,
+        Candidate(
+            party_name="PARTY A",
+            party_code=1,
+            candidate_name="ANA P\u00c9REZ",
+            candidate_dni="00000001",
+            total_valid_votes=1000,
+            valid_votes_pct=50.0,
+            votes_cast_pct=45.0,
         ),
-        Participante(
-            nombre_agrupacion_politica="AGRUPACIÓN B",
-            codigo_agrupacion_politica=2,
-            nombre_candidato="LUIS TORRES",
-            dni_candidato="00000002",
-            total_votos_validos=800,
-            porcentaje_votos_validos=40.0,
-            porcentaje_votos_emitidos=36.0,
+        Candidate(
+            party_name="PARTY B",
+            party_code=2,
+            candidate_name="LUIS TORRES",
+            candidate_dni="00000002",
+            total_valid_votes=800,
+            valid_votes_pct=40.0,
+            votes_cast_pct=36.0,
         ),
     ]
 
 
-def _fake_totales() -> Totales:
-    return Totales(
-        actas_contabilizadas=12.5,
-        contabilizadas=1000,
-        total_actas=8000,
-        participacion_ciudadana=70.0,
-        fecha_actualizacion=datetime(2026, 4, 13, 10, 30),
-        total_votos_emitidos=20000,
-        total_votos_validos=18000,
+def _fake_totals() -> Totals:
+    return Totals(
+        tallied_records_pct=12.5,
+        tallied_count=1000,
+        total_records=8000,
+        voter_turnout=70.0,
+        last_updated=datetime(2026, 4, 13, 10, 30),
+        total_votes_cast=20000,
+        total_valid_votes=18000,
     )
 
 
 def test_app_attributes_and_methods_present() -> None:
     app = ElectionApp()
 
-    assert app.TITLE == "ONPE Resultados Electorales 2026"
+    assert app.TITLE == "ONPE Election Results 2026"
     assert any(binding.key == "q" for binding in app.BINDINGS)
     assert any(binding.key == "r" for binding in app.BINDINGS)
     assert hasattr(app, "compose")
@@ -64,26 +62,50 @@ def test_app_attributes_and_methods_present() -> None:
 
 
 @pytest.mark.asyncio
-async def test_app_mounts_with_three_election_charts() -> None:
+async def test_app_mounts_with_three_charts() -> None:
     async with ElectionApp().run_test() as pilot:
         charts = pilot.app.query(ElectionChart)
         assert len(charts) == 3
-        assert pilot.app.query_one("#chart-presidencial", ElectionChart) is not None
-        assert pilot.app.query_one("#chart-senadores", ElectionChart) is not None
-        assert pilot.app.query_one("#chart-parlamento", ElectionChart) is not None
+        pres_chart = pilot.app.query_one(
+            "#chart-presidential",
+            ElectionChart,
+        )
+        assert pres_chart is not None
+        sen_chart = pilot.app.query_one(
+            "#chart-senators",
+            ElectionChart,
+        )
+        assert sen_chart is not None
+        parl_chart = pilot.app.query_one(
+            "#chart-parliament",
+            ElectionChart,
+        )
+        assert parl_chart is not None
 
 
 @pytest.mark.asyncio
-async def test_action_refresh_updates_without_crashing() -> None:
+async def test_action_refresh_updates() -> None:
     with patch("resultadosonpe.app.ONPEClient") as mock_client_cls:
         mock_client = mock_client_cls.return_value
-        mock_client.get_participantes.return_value = _fake_participantes()
-        mock_client.get_totales.return_value = _fake_totales()
+        mock_client.get_candidates.return_value = _fake_candidates()
+        mock_client.get_totals.return_value = _fake_totals()
 
         async with ElectionApp().run_test() as pilot:
             worker = pilot.app.action_refresh()
             await worker.wait()
             await pilot.pause()
-            assert pilot.app.query_one("#chart-presidencial", ElectionChart) is not None
-            assert pilot.app.query_one("#chart-senadores", ElectionChart) is not None
-            assert pilot.app.query_one("#chart-parlamento", ElectionChart) is not None
+            assert (
+                pilot.app.query_one(
+                    "#chart-presidential",
+                    ElectionChart,
+                )
+                is not None
+            )
+            assert (
+                pilot.app.query_one("#chart-senators", ElectionChart)
+                is not None
+            )
+            assert (
+                pilot.app.query_one("#chart-parliament", ElectionChart)
+                is not None
+            )

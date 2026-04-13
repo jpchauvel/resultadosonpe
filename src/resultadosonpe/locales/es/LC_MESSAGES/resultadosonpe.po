@@ -1,0 +1,55 @@
+# Spanish translations for resultadosonpe.
+msgid ""
+msgstr ""
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "ONPE Election Results 2026"
+msgstr "Resultados Electorales ONPE 2026"
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Connecting..."
+msgstr "Conectando..."
+
+msgid "Presidential"
+msgstr "Presidencial"
+
+msgid "Senators"
+msgstr "Senadores"
+
+msgid "Andean Parliament"
+msgstr "Parlamento Andino"
+
+msgid "Awaiting data..."
+msgstr "Esperando datos..."
+
+msgid "No nationwide data"
+msgstr "Sin datos a nivel nacional"
+
+msgid "Counting not started"
+msgstr "Conteo no iniciado"
+
+msgid "Records:"
+msgstr "Actas:"
+
+msgid "Updated:"
+msgstr "Actualizado:"
+
+msgid "Stale data"
+msgstr "Datos desactualizados"
+
+msgid "last update:"
+msgstr "última actualización:"
+
+msgid "Error:"
+msgstr "Error:"
+
+msgid "Connecting to ONPE..."
+msgstr "Conectando a ONPE..."

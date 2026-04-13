@@ -2,28 +2,28 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .models import Participante
+from .models import Candidate
 
 
-def top_n(participantes: list[Participante], n: int = 10) -> list[Participante]:
+def top_n(candidates: list[Candidate], n: int = 10) -> list[Candidate]:
     return sorted(
-        participantes,
-        key=lambda participante: participante.total_votos_validos,
+        candidates,
+        key=lambda c: c.total_valid_votes,
         reverse=True,
     )[:n]
 
 
 def truncate_name(name: str, max_len: int = 25) -> str:
     if len(name) > max_len:
-        return name[: max_len - 1] + "…"
+        return name[: max_len - 1] + "\u2026"
     return name
 
 
-def extract_display_name(participante: Participante) -> str:
-    if not participante.nombre_candidato:
-        return truncate_name(participante.nombre_agrupacion_politica)
+def extract_display_name(candidate: Candidate) -> str:
+    if not candidate.candidate_name:
+        return truncate_name(candidate.party_name)
 
-    words = participante.nombre_candidato.split()
+    words = candidate.candidate_name.split()
     if len(words) <= 2:
         return words[-1]
     return " ".join(words[-2:])
@@ -38,10 +38,10 @@ def format_timestamp(dt: datetime) -> str:
 
 
 def prepare_chart_data(
-    participantes: list[Participante],
+    candidates: list[Candidate],
     n: int = 10,
 ) -> tuple[list[str], list[int]]:
-    top_participantes = top_n(participantes, n=n)
-    labels = [extract_display_name(participante) for participante in top_participantes]
-    values = [participante.total_votos_validos for participante in top_participantes]
+    top_candidates = top_n(candidates, n=n)
+    labels = [extract_display_name(c) for c in top_candidates]
+    values = [c.total_valid_votes for c in top_candidates]
     return labels, values

@@ -1,112 +1,113 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any
 
 
 @dataclass
-class ProcesoElectoral:
+class ElectoralProcess:
     id: int
-    nombre: str
-    acronimo: str
-    fecha_proceso: datetime
-    id_eleccion_principal: int
-    tipo_proceso_electoral: str
-    activo_fecha_proceso: bool
+    name: str
+    acronym: str
+    process_date: datetime
+    main_election_id: int
+    electoral_process_type: str
+    active_on_process_date: bool
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "ProcesoElectoral":
+    def from_dict(cls, data: Mapping[str, Any]) -> ElectoralProcess:
         return cls(
             id=data["id"],
-            nombre=data["nombre"],
-            acronimo=data["acronimo"],
-            fecha_proceso=datetime.fromtimestamp(data["fechaProceso"] / 1000),
-            id_eleccion_principal=data["idEleccionPrincipal"],
-            tipo_proceso_electoral=data["tipoProcesoElectoral"],
-            activo_fecha_proceso=data["activoFechaProceso"],
+            name=data["nombre"],
+            acronym=data["acronimo"],
+            process_date=datetime.fromtimestamp(data["fechaProceso"] / 1000),
+            main_election_id=data["idEleccionPrincipal"],
+            electoral_process_type=data["tipoProcesoElectoral"],
+            active_on_process_date=data["activoFechaProceso"],
         )
 
 
 @dataclass
-class Eleccion:
+class Election:
     id: int
-    nombre: str
-    padre: int | None
-    hijos: bool
-    icono: str
-    orden: int
-    id_eleccion: int
+    name: str
+    parent: int | None
+    has_children: bool
+    icon: str
+    order: int
+    election_id: int
     url: str
-    es_principal: bool
-    descripcion: str
+    is_main: bool
+    description: str
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "Eleccion":
+    def from_dict(cls, data: Mapping[str, Any]) -> Election:
         return cls(
             id=data["id"],
-            nombre=data["nombre"],
-            padre=data.get("padre"),
-            hijos=data["hijos"],
-            icono=data["icono"],
-            orden=data["orden"],
-            id_eleccion=data["idEleccion"],
+            name=data["nombre"],
+            parent=data.get("padre"),
+            has_children=data["hijos"],
+            icon=data["icono"],
+            order=data["orden"],
+            election_id=data["idEleccion"],
             url=data["url"],
-            es_principal=data["esPrincipal"],
-            descripcion=data["descripcion"],
+            is_main=data["esPrincipal"],
+            description=data["descripcion"],
         )
 
 
 @dataclass
-class Totales:
-    actas_contabilizadas: float
-    contabilizadas: int
-    total_actas: int
-    participacion_ciudadana: float
-    fecha_actualizacion: datetime
-    total_votos_emitidos: int
-    total_votos_validos: int
+class Totals:
+    tallied_records_pct: float
+    tallied_count: int
+    total_records: int
+    voter_turnout: float
+    last_updated: datetime
+    total_votes_cast: int
+    total_valid_votes: int
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "Totales":
+    def from_dict(cls, data: Mapping[str, Any]) -> Totals:
         return cls(
-            actas_contabilizadas=data["actasContabilizadas"],
-            contabilizadas=data["contabilizadas"],
-            total_actas=data["totalActas"],
-            participacion_ciudadana=data["participacionCiudadana"],
-            fecha_actualizacion=datetime.fromtimestamp(
+            tallied_records_pct=data["actasContabilizadas"],
+            tallied_count=data["contabilizadas"],
+            total_records=data["totalActas"],
+            voter_turnout=data["participacionCiudadana"],
+            last_updated=datetime.fromtimestamp(
                 data["fechaActualizacion"] / 1000
             ),
-            total_votos_emitidos=data["totalVotosEmitidos"],
-            total_votos_validos=data["totalVotosValidos"],
+            total_votes_cast=data["totalVotosEmitidos"],
+            total_valid_votes=data["totalVotosValidos"],
         )
 
 
 @dataclass
-class Participante:
-    nombre_agrupacion_politica: str
-    codigo_agrupacion_politica: int
-    total_votos_validos: int
-    porcentaje_votos_validos: float
-    porcentaje_votos_emitidos: float
-    nombre_candidato: str | None = None
-    dni_candidato: str | None = None
+class Candidate:
+    party_name: str
+    party_code: int
+    total_valid_votes: int
+    valid_votes_pct: float
+    votes_cast_pct: float
+    candidate_name: str | None = None
+    candidate_dni: str | None = None
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "Participante":
+    def from_dict(cls, data: Mapping[str, Any]) -> Candidate:
         return cls(
-            nombre_agrupacion_politica=data["nombreAgrupacionPolitica"],
-            codigo_agrupacion_politica=data["codigoAgrupacionPolitica"],
-            total_votos_validos=data["totalVotosValidos"],
-            porcentaje_votos_validos=data["porcentajeVotosValidos"],
-            porcentaje_votos_emitidos=data["porcentajeVotosEmitidos"],
-            nombre_candidato=data.get("nombreCandidato"),
-            dni_candidato=data.get("dniCandidato"),
+            party_name=data["nombreAgrupacionPolitica"],
+            party_code=data["codigoAgrupacionPolitica"],
+            total_valid_votes=data["totalVotosValidos"],
+            valid_votes_pct=data["porcentajeVotosValidos"],
+            votes_cast_pct=data["porcentajeVotosEmitidos"],
+            candidate_name=data.get("nombreCandidato"),
+            candidate_dni=data.get("dniCandidato"),
         )
 
 
 @dataclass
-class ResultadoEleccion:
+class ElectionResult:
     election_id: int
-    totales: Totales | None
-    participantes: list[Participante] = field(default_factory=list)
+    totals: Totals | None
+    candidates: list[Candidate] = field(default_factory=list)

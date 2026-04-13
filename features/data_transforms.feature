@@ -11,9 +11,9 @@ Feature: Data Transformation for Chart Display
     And the first candidate should have the most votes
 
   Scenario: Select all when fewer than 10 results exist
-    Given election results with only 5 participants
+    Given election results with only 5 candidates
     When top 10 are selected by valid votes
-    Then exactly 5 participants should be returned
+    Then exactly 5 candidates should be returned
     And they should be sorted in descending vote order
 
   Scenario: Truncate long party names for display

@@ -7,7 +7,12 @@ from typing import Any, Final, cast
 import urllib3
 from urllib3.util import Retry
 
-from .models import Eleccion, Participante, ProcesoElectoral, Totales
+from .models import (
+    Candidate,
+    Election,
+    ElectoralProcess,
+    Totals,
+)
 
 
 class ONPEAPIError(Exception):
@@ -23,9 +28,19 @@ class ONPEClient:
         "https://resultadoelectoral.onpe.gob.pe/presentacion-backend/"
     )
     DEFAULT_HEADERS: Final[dict[str, str]] = {
-        "Accept": "application/json",
+        "Accept": "*/*",
+        "Content-Type": "application/json",
         "Referer": "https://resultadoelectoral.onpe.gob.pe/",
-        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+            " AppleWebKit/537.36 (KHTML, like Gecko)"
+            " Chrome/146.0.0.0 Safari/537.36"
+        ),
+        "sec-ch-ua": (
+            '"Chromium";v="146", "Not-A.Brand";v="24", "Google Chrome";v="146"'
+        ),
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"macOS"',
     }
     http: urllib3.PoolManager
 
@@ -33,69 +48,98 @@ class ONPEClient:
         self.http = http or urllib3.PoolManager(
             retries=Retry(
                 total=3,
-                backoff_factor=0.5,
+                backoff_factor=1,
                 status_forcelist=[500, 502, 503, 504],
             )
         )
 
-    def get_proceso_activo(self) -> ProcesoElectoral:
-        payload = self._get_json("proceso-electoral/activo")
+    def get_active_process(self) -> ElectoralProcess:
+        payload = self._get_json("proceso/proceso-electoral-activo")
         if payload is None:
             raise ONPEAPIError("Unexpected empty response", status_code=204)
-        return ProcesoElectoral.from_dict(cast(dict[str, Any], payload["data"]))
+        return ElectoralProcess.from_dict(
+            cast(dict[str, Any], payload["data"])
+        )
 
-    def get_elecciones(self, id_proceso: int) -> list[Eleccion]:
-        payload = self._get_json(f"eleccion/proceso/{id_proceso}")
+    def get_elections(self, process_id: int) -> list[Election]:
+        payload = self._get_json(f"proceso/{process_id}/elecciones")
         if payload is None:
             raise ONPEAPIError("Unexpected empty response", status_code=204)
         data = cast(list[dict[str, Any]], payload["data"])
-        return [Eleccion.from_dict(item) for item in data]
+        return [Election.from_dict(item) for item in data]
 
-    def get_participantes(self, id_eleccion: int) -> list[Participante]:
+    def get_candidates(self, election_id: int) -> list[Candidate]:
         payload = self._get_json(
-            f"participante/eleccion/{id_eleccion}",
+            "resumen-general/participantes"
+            f"?idEleccion={election_id}"
+            "&tipoFiltro=eleccion",
             allow_no_content=True,
         )
         if payload is None:
             return []
         data = cast(list[dict[str, Any]], payload["data"])
-        return [Participante.from_dict(item) for item in data]
+        return [Candidate.from_dict(item) for item in data]
 
-    def get_totales(self, id_eleccion: int) -> Totales | None:
+    def get_totals(self, election_id: int) -> Totals | None:
         payload = self._get_json(
-            f"participante/totales/eleccion/{id_eleccion}",
+            "resumen-general/totales"
+            f"?idEleccion={election_id}"
+            "&tipoFiltro=eleccion",
             allow_no_content=True,
         )
         if payload is None:
             return None
-        return Totales.from_dict(cast(dict[str, Any], payload["data"]))
+        return Totals.from_dict(cast(dict[str, Any], payload["data"]))
 
     def _get_json(
-        self, path: str, allow_no_content: bool = False
+        self,
+        path: str,
+        allow_no_content: bool = False,
     ) -> dict[str, Any] | None:
         url = f"{self.BASE_URL}{path}"
         try:
-            response = self.http.request("GET", url, headers=self.DEFAULT_HEADERS)
+            response = self.http.request(
+                "GET", url, headers=self.DEFAULT_HEADERS
+            )
         except urllib3.exceptions.HTTPError as exc:
-            raise ONPEAPIError(f"Request failed: {exc}", status_code=None) from exc
+            raise ONPEAPIError(
+                f"Request failed: {exc}", status_code=None
+            ) from exc
 
         if response.status == 204 and allow_no_content:
             return None
 
         if response.status >= 400:
-            message = self._extract_message(response.data) or "HTTP request failed"
+            message = (
+                self._extract_message(response.data) or "HTTP request failed"
+            )
             raise ONPEAPIError(message, status_code=response.status)
 
-        try:
-            payload = cast(dict[str, Any], json.loads(response.data.decode("utf-8")))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        content_type = response.headers.get("Content-Type", "")
+        if "text/html" in content_type:
             raise ONPEAPIError(
-                "Invalid JSON response", status_code=response.status
+                "HTML response from API (CloudFront SPA fallback)",
+                status_code=response.status,
+            )
+
+        try:
+            payload = cast(
+                dict[str, Any],
+                json.loads(response.data.decode("utf-8")),
+            )
+        except (
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+        ) as exc:
+            raise ONPEAPIError(
+                "Invalid JSON response",
+                status_code=response.status,
             ) from exc
 
         if not payload.get("success", False):
             message = (
-                payload.get("message") or "ONPE API reported unsuccessful response"
+                payload.get("message")
+                or "ONPE API reported unsuccessful response"
             )
             raise ONPEAPIError(message, status_code=response.status)
 

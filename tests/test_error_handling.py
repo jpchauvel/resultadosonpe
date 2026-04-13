@@ -1,5 +1,3 @@
-# pyright: reportMissingImports=false, reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false, reportUnknownParameterType=false, reportAny=false, reportMissingTypeArgument=false, reportGeneralTypeIssues=false, reportUnusedImport=false
-
 from __future__ import annotations
 
 import pathlib
@@ -12,56 +10,62 @@ from urllib3.util import Retry
 
 sys.path.insert(0, str(pathlib.Path("src").resolve()))
 
-from resultadosonpe.api_client import ONPEAPIError, ONPEClient
+from resultadosonpe.api_client import (
+    ONPEAPIError,
+    ONPEClient,
+)
 from resultadosonpe.app import ElectionApp
-from resultadosonpe.models import Participante, Totales
-from resultadosonpe.widgets import ElectionChart, ProgressHeader
+from resultadosonpe.models import Candidate, Totals
+from resultadosonpe.widgets import (
+    ElectionChart,
+    ProgressHeader,
+)
 
 
-def _fake_participantes() -> list[Participante]:
+def _fake_candidates() -> list[Candidate]:
     return [
-        Participante(
-            nombre_agrupacion_politica="AGRUPACIÓN A",
-            codigo_agrupacion_politica=1,
-            nombre_candidato="ANA PÉREZ",
-            dni_candidato="00000001",
-            total_votos_validos=1000,
-            porcentaje_votos_validos=50.0,
-            porcentaje_votos_emitidos=45.0,
+        Candidate(
+            party_name="PARTY A",
+            party_code=1,
+            candidate_name="ANA P\u00c9REZ",
+            candidate_dni="00000001",
+            total_valid_votes=1000,
+            valid_votes_pct=50.0,
+            votes_cast_pct=45.0,
         ),
-        Participante(
-            nombre_agrupacion_politica="AGRUPACIÓN B",
-            codigo_agrupacion_politica=2,
-            nombre_candidato="LUIS TORRES",
-            dni_candidato="00000002",
-            total_votos_validos=800,
-            porcentaje_votos_validos=40.0,
-            porcentaje_votos_emitidos=36.0,
+        Candidate(
+            party_name="PARTY B",
+            party_code=2,
+            candidate_name="LUIS TORRES",
+            candidate_dni="00000002",
+            total_valid_votes=800,
+            valid_votes_pct=40.0,
+            votes_cast_pct=36.0,
         ),
     ]
 
 
-def _fake_totales() -> Totales:
-    return Totales(
-        actas_contabilizadas=12.5,
-        contabilizadas=1000,
-        total_actas=8000,
-        participacion_ciudadana=70.0,
-        fecha_actualizacion=datetime(2026, 4, 13, 10, 30),
-        total_votos_emitidos=20000,
-        total_votos_validos=18000,
+def _fake_totals() -> Totals:
+    return Totals(
+        tallied_records_pct=12.5,
+        tallied_count=1000,
+        total_records=8000,
+        voter_turnout=70.0,
+        last_updated=datetime(2026, 4, 13, 10, 30),
+        total_votes_cast=20000,
+        total_valid_votes=18000,
     )
 
 
-def _fake_totales_zero_actas() -> Totales:
-    return Totales(
-        actas_contabilizadas=0.0,
-        contabilizadas=0,
-        total_actas=8000,
-        participacion_ciudadana=0.0,
-        fecha_actualizacion=datetime(2026, 4, 13, 8, 0),
-        total_votos_emitidos=0,
-        total_votos_validos=0,
+def _fake_totals_zero_records() -> Totals:
+    return Totals(
+        tallied_records_pct=0.0,
+        tallied_count=0,
+        total_records=8000,
+        voter_turnout=0.0,
+        last_updated=datetime(2026, 4, 13, 8, 0),
+        total_votes_cast=0,
+        total_valid_votes=0,
     )
 
 
@@ -71,7 +75,7 @@ def test_api_client_has_retry_config() -> None:
     assert retries is not None
     assert isinstance(retries, Retry)
     assert retries.total == 3
-    assert retries.backoff_factor == 0.5
+    assert retries.backoff_factor == 1
     assert 500 in retries.status_forcelist  # type: ignore[operator]
 
 
@@ -79,7 +83,8 @@ def test_api_client_has_retry_config() -> None:
 async def test_app_handles_all_api_errors() -> None:
     with patch("resultadosonpe.app.ONPEClient") as mock_client_cls:
         mock_client = mock_client_cls.return_value
-        mock_client.get_participantes.side_effect = ONPEAPIError("Server Error", 500)
+        error = ONPEAPIError("Server Error", 500)
+        mock_client.get_candidates.side_effect = error
 
         async with ElectionApp().run_test() as pilot:
             worker = pilot.app.action_refresh()
@@ -88,7 +93,7 @@ async def test_app_handles_all_api_errors() -> None:
 
             progress = pilot.app.query_one("#progress", ProgressHeader)
             content = str(progress.content)
-            assert "Conectando a ONPE" in content
+            assert "Connecting to ONPE" in content
 
 
 @pytest.mark.asyncio
@@ -96,8 +101,8 @@ async def test_stale_indicator_after_failed_refresh() -> None:
     with patch("resultadosonpe.app.ONPEClient") as mock_client_cls:
         mock_client = mock_client_cls.return_value
 
-        mock_client.get_participantes.return_value = _fake_participantes()
-        mock_client.get_totales.return_value = _fake_totales()
+        mock_client.get_candidates.return_value = _fake_candidates()
+        mock_client.get_totals.return_value = _fake_totals()
 
         async with ElectionApp().run_test() as pilot:
             worker = pilot.app.action_refresh()
@@ -106,9 +111,9 @@ async def test_stale_indicator_after_failed_refresh() -> None:
 
             progress = pilot.app.query_one("#progress", ProgressHeader)
             content = str(progress.content)
-            assert "Presidencial" in content
+            assert "Presidential" in content
 
-            mock_client.get_participantes.side_effect = ONPEAPIError(
+            mock_client.get_candidates.side_effect = ONPEAPIError(
                 "Connection lost", None
             )
 
@@ -117,15 +122,15 @@ async def test_stale_indicator_after_failed_refresh() -> None:
             await pilot.pause()
 
             content = str(progress.content)
-            assert "desactualizados" in content
+            assert "Stale data" in content
 
 
 @pytest.mark.asyncio
 async def test_rapid_refresh_no_crash() -> None:
     with patch("resultadosonpe.app.ONPEClient") as mock_client_cls:
         mock_client = mock_client_cls.return_value
-        mock_client.get_participantes.return_value = _fake_participantes()
-        mock_client.get_totales.return_value = _fake_totales()
+        mock_client.get_candidates.return_value = _fake_candidates()
+        mock_client.get_totals.return_value = _fake_totals()
 
         async with ElectionApp().run_test() as pilot:
             for _ in range(5):
@@ -138,11 +143,11 @@ async def test_rapid_refresh_no_crash() -> None:
 
 
 @pytest.mark.asyncio
-async def test_conteo_no_iniciado_on_zero_actas() -> None:
+async def test_counting_not_started_on_zero_records() -> None:
     with patch("resultadosonpe.app.ONPEClient") as mock_client_cls:
         mock_client = mock_client_cls.return_value
-        mock_client.get_participantes.return_value = _fake_participantes()
-        mock_client.get_totales.return_value = _fake_totales_zero_actas()
+        mock_client.get_candidates.return_value = _fake_candidates()
+        mock_client.get_totals.return_value = _fake_totals_zero_records()
 
         async with ElectionApp().run_test() as pilot:
             worker = pilot.app.action_refresh()
@@ -151,21 +156,21 @@ async def test_conteo_no_iniciado_on_zero_actas() -> None:
 
             progress = pilot.app.query_one("#progress", ProgressHeader)
             content = str(progress.content)
-            assert "Conteo no iniciado" in content
+            assert "Counting not started" in content
 
 
 @pytest.mark.asyncio
-async def test_empty_participantes_shows_sin_datos() -> None:
+async def test_empty_candidates_shows_no_data() -> None:
     with patch("resultadosonpe.app.ONPEClient") as mock_client_cls:
         mock_client = mock_client_cls.return_value
-        mock_client.get_participantes.return_value = []
-        mock_client.get_totales.return_value = None
+        mock_client.get_candidates.return_value = []
+        mock_client.get_totals.return_value = None
 
         async with ElectionApp().run_test() as pilot:
             worker = pilot.app.action_refresh()
             await worker.wait()
             await pilot.pause()
 
-            chart = pilot.app.query_one("#chart-presidencial", ElectionChart)
+            chart = pilot.app.query_one("#chart-presidential", ElectionChart)
             title = chart.plt.monitor.title
-            assert "Sin datos a nivel nacional" in title
+            assert "No nationwide data" in title

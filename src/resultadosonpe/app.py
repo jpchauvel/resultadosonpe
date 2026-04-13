@@ -6,58 +6,72 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import VerticalScroll
-from textual.widgets import Footer, Header
+from textual.widgets import Button, Footer, Header
 
 from .api_client import ONPEAPIError, ONPEClient
-from .models import Participante, Totales
+from .i18n import _
+from .models import Candidate, Totals
 from .transforms import format_timestamp, prepare_chart_data
 from .widgets import ElectionChart, ProgressHeader
 
 
 @final
 class ElectionApp(App[None]):
-    TITLE = "ONPE Resultados Electorales 2026"
+    TITLE = "ONPE Election Results 2026"
     BINDINGS = [
-        Binding("q", "quit", "Salir"),
-        Binding("r", "action_refresh", "Actualizar"),
+        Binding("q", "quit", "Quit"),
+        Binding("r", "action_refresh", "Refresh"),
     ]
 
     @override
     def compose(self) -> ComposeResult:
         yield Header()
-        yield ProgressHeader("Conectando...", id="progress")
+        yield ProgressHeader(_("Connecting..."), id="progress")
+        yield Button(
+            _("Refresh"),
+            id="refresh-btn",
+            variant="primary",
+        )
         with VerticalScroll():
             yield ElectionChart(
-                title="Presidencial",
+                title=_("Presidential"),
                 election_id=10,
-                id="chart-presidencial",
+                id="chart-presidential",
             )
             yield ElectionChart(
-                title="Senadores",
+                title=_("Senators"),
                 election_id=15,
-                id="chart-senadores",
+                id="chart-senators",
             )
             yield ElectionChart(
-                title="Parlamento Andino",
+                title=_("Andean Parliament"),
                 election_id=12,
-                id="chart-parlamento",
+                id="chart-parliament",
             )
         yield Footer()
 
     def on_mount(self) -> None:
         self._loaded: bool = False
-        _ = self.set_interval(30, self.action_refresh)
-        _ = self.action_refresh()
+        self._last_update_time: str = ""
+        self._timer = self.set_interval(60, self.action_refresh)
+        self.action_refresh()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "refresh-btn":
+            self.action_refresh()
 
     @work(thread=True)
     def action_refresh(self) -> None:
         try:
             client = ONPEClient()
-            results: dict[int, tuple[list[Participante], Totales | None]] = {}
+            results: dict[
+                int,
+                tuple[list[Candidate], Totals | None],
+            ] = {}
             for election_id in (10, 15, 12):
-                participantes = client.get_participantes(election_id)
-                totales = client.get_totales(election_id)
-                results[election_id] = (participantes, totales)
+                candidates = client.get_candidates(election_id)
+                totals = client.get_totals(election_id)
+                results[election_id] = (candidates, totals)
         except ONPEAPIError as exc:
             self.call_from_thread(self._update_error, str(exc))
             return
@@ -65,52 +79,66 @@ class ElectionApp(App[None]):
         self.call_from_thread(self._update_charts, results)
 
     def refresh_data(self) -> None:
-        _ = self.action_refresh()
+        self.action_refresh()
 
     def _update_charts(
         self,
-        results: dict[int, tuple[list[Participante], Totales | None]],
+        results: dict[
+            int,
+            tuple[list[Candidate], Totals | None],
+        ],
     ) -> None:
         self._loaded = True
         with self.batch_update():
             chart_map = {
-                10: self.query_one("#chart-presidencial", ElectionChart),
-                15: self.query_one("#chart-senadores", ElectionChart),
-                12: self.query_one("#chart-parlamento", ElectionChart),
+                10: self.query_one("#chart-presidential", ElectionChart),
+                15: self.query_one("#chart-senators", ElectionChart),
+                12: self.query_one("#chart-parliament", ElectionChart),
             }
 
-            for election_id, chart in chart_map.items():
-                participantes, totales = results.get(election_id, ([], None))
-                names, values = prepare_chart_data(participantes)
-                progress = totales.actas_contabilizadas if totales else 0.0
-                if not participantes:
+            for eid, chart in chart_map.items():
+                candidates, totals = results.get(eid, ([], None))
+                names, values = prepare_chart_data(candidates)
+                progress = totals.tallied_records_pct if totals else 0.0
+                if not candidates:
                     chart.update_data([], [], 0.0)
-                    chart.plt.title(chart.chart_title + "\nSin datos a nivel nacional")
+                    no_data = _("No nationwide data")
+                    chart.plt.title(chart.chart_title + "\n" + no_data)
                     chart.refresh()
                 else:
                     chart.update_data(names, values, progress)
 
             progress_header = self.query_one("#progress", ProgressHeader)
-            _, presidential_totales = results.get(10, ([], None))
-            if presidential_totales is None:
-                progress_header.update("Presidencial | Esperando datos...")
+            _candidates, presidential_totals = results.get(10, ([], None))
+            if presidential_totals is None:
+                progress_header.update(
+                    _("Presidential") + " | " + _("Awaiting data...")
+                )
             else:
+                self._last_update_time = (
+                    presidential_totals.last_updated.strftime("%H:%M:%S")
+                )
                 progress_header.update_progress(
-                    proceso_nombre="Presidencial",
-                    actas_pct=presidential_totales.actas_contabilizadas,
-                    contabilizadas=presidential_totales.contabilizadas,
-                    total_actas=presidential_totales.total_actas,
+                    process_name=_("Presidential"),
+                    records_pct=(presidential_totals.tallied_records_pct),
+                    tallied_count=(presidential_totals.tallied_count),
+                    total_records=(presidential_totals.total_records),
                     last_update=format_timestamp(
-                        presidential_totales.fecha_actualizacion
+                        presidential_totals.last_updated
                     ),
                 )
 
     def _update_error(self, msg: str) -> None:
         progress_header = self.query_one("#progress", ProgressHeader)
         if self._loaded:
-            progress_header.update(f"⚠ Datos desactualizados | Error: {msg}")
+            progress_header.update(
+                f"\u26a0 {_('Stale data')}"
+                f" | {_('last update:')}"
+                f" {self._last_update_time}"
+                f" | {_('Error:')} {msg}"
+            )
         else:
-            progress_header.update("Conectando a ONPE...")
+            progress_header.update(_("Connecting to ONPE..."))
 
     @override
     async def action_quit(self) -> None:
