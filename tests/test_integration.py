@@ -246,3 +246,53 @@ async def test_navigation_does_not_trigger_refresh() -> None:
             await pilot.pause(delay=0.5)
 
             assert mock_client.get_candidates.call_count == initial_count
+
+
+@pytest.mark.asyncio
+async def test_chart_renders_leading_candidate_at_top() -> None:
+    pres_path = pathlib.Path(
+        "tests/fixtures/onpe-api-participantes-presidencial.json"
+    )
+    tot_path = pathlib.Path(
+        "tests/fixtures/onpe-api-totales-presidencial.json"
+    )
+
+    with open(pres_path, encoding="utf-8") as f:
+        pres_data = json.load(f)
+    with open(tot_path, encoding="utf-8") as f:
+        tot_data = json.load(f)
+
+    pres_candidates = [Candidate.from_dict(d) for d in pres_data["data"]]
+    totals = Totals.from_dict(tot_data["data"])
+
+    mock_client = MagicMock()
+    mock_client.get_totals.return_value = totals
+
+    def get_candidates(election_id: int) -> list[Candidate]:
+        if election_id == 10:
+            return pres_candidates
+        return []
+
+    mock_client.get_candidates.side_effect = get_candidates
+
+    with patch("resultadosonpe.app.ONPEClient", return_value=mock_client):
+        app = ElectionApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            worker = app.action_refresh()
+            await worker.wait()
+            await pilot.pause(delay=0.5)
+            chart = app.query_one("#chart-presidential", ElectionChart)
+
+            with patch.object(chart.plt, "bar", wraps=chart.plt.bar) as spy:
+                chart._render_window()
+                await pilot.pause()
+
+                spy.assert_called_once()
+                rendered_names = list(spy.call_args[0][0])
+                rendered_values = list(spy.call_args[0][1])
+
+                expected_names = chart._all_names[: chart._window_size]
+                expected_values = chart._all_values[: chart._window_size]
+
+                assert rendered_names == expected_names[::-1]
+                assert rendered_values == expected_values[::-1]

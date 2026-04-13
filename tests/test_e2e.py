@@ -141,7 +141,6 @@ class TestLiveChartNavigation:
             names, _ = prepare_chart_data(candidates, n=len(candidates))
             total = len(names)
             window_size = 10
-            # Verify we can page through all data
             offset = 0
             pages_seen = 0
             while offset < total:
@@ -153,5 +152,24 @@ class TestLiveChartNavigation:
                 offset += window_size
             expected_pages = (total + window_size - 1) // window_size
             assert pages_seen == expected_pages
-            # Boundary: offset should not exceed total
             assert offset >= total
+
+
+@e2e
+class TestLiveBarOrderForRendering:
+    def test_chart_data_descending_enables_reversed_rendering(
+        self,
+    ) -> None:
+        _get_active_process_or_skip()
+        client = ONPEClient()
+
+        for eid in (10, 15, 12):
+            candidates = client.get_candidates(eid)
+            if len(candidates) < 2:
+                continue
+            names, values = prepare_chart_data(candidates, n=len(candidates))
+            assert values == sorted(values, reverse=True)
+            window = values[:10]
+            reversed_window = window[::-1]
+            assert reversed_window == sorted(reversed_window)
+            assert reversed_window[-1] == max(window)

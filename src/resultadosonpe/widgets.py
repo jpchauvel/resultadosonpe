@@ -63,8 +63,8 @@ class ElectionChart(PlotextPlot):
                 f"{self.chart_title} ({start_label}-{end_label} / {total})"
             )
             self.plt.bar(
-                window_names,
-                window_values,
+                window_names[::-1],
+                window_values[::-1],
                 orientation="horizontal",
             )
         else:

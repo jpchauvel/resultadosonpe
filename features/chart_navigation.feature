@@ -49,3 +49,8 @@ Feature: Chart Navigation
     And the user scrolls right
     And new data with 15 candidates is loaded
     Then the chart offset should be 0
+
+  Scenario: Leading party appears first in chart
+    Given election results with 25 candidates
+    When the chart displays the data
+    Then the chart data is ordered with the leading party first

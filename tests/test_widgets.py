@@ -1,5 +1,6 @@
 import pathlib
 import sys
+from unittest.mock import patch
 
 import pytest
 from textual.app import App
@@ -320,3 +321,29 @@ async def test_navigable_chart_exposes_chart_property() -> None:
         await pilot.pause()
 
         assert isinstance(nav.chart, ElectionChart)
+
+
+@pytest.mark.asyncio
+async def test_chart_renders_bars_in_reversed_order() -> None:
+    """Leading candidate (first in data) should be last in plt.bar args.
+
+    plotext draws bars bottom-to-top, so reversing the window before
+    passing it to plt.bar() places the leading candidate at the top.
+    """
+    async with WidgetTestApp().run_test() as pilot:
+        chart = pilot.app.query_one(ElectionChart)
+        names = ["Leader", "Second", "Third", "Fourth"]
+        values = [1000, 800, 600, 400]
+
+        with patch.object(chart.plt, "bar", wraps=chart.plt.bar) as spy:
+            chart.update_data(names, values)
+            await pilot.pause()
+
+            spy.assert_called_once()
+            rendered_names = list(spy.call_args[0][0])
+            rendered_values = list(spy.call_args[0][1])
+
+            assert rendered_names == names[::-1]
+            assert rendered_values == values[::-1]
+            assert rendered_names[-1] == "Leader"
+            assert rendered_values[-1] == 1000

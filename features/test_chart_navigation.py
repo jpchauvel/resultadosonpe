@@ -158,3 +158,12 @@ def then_chart_offset_15(context: dict[str, Any]) -> None:
 @then("there should be no next page")
 def then_no_next_page(context: dict[str, Any]) -> None:
     assert not context["chart"].has_next_page
+
+
+@then("the chart data is ordered with the leading party first")
+def then_leading_party_first(context: dict[str, Any]) -> None:
+    chart = context["chart"]
+    values = chart._all_values
+    assert len(values) >= 2
+    assert values == sorted(values, reverse=True)
+    assert values[0] == max(values)
