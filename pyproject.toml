@@ -21,7 +21,7 @@ resultadosonpe = "resultadosonpe.__main__:main"
 
 [dependency-groups]
 dev = [
-    "bandit>=1.9.0",
+    "bandit>=1.9.4",
     "mypy>=1.16.0",
     "pre-commit>=4.2.0",
     "pytest>=9.0.3",
