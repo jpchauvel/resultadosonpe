@@ -1,8 +1,0 @@
----
-src/resultadosonpe/__init__.py
-src/resultadosonpe/__main__.py
-src/resultadosonpe/api_client.py
-src/resultadosonpe/app.py
-src/resultadosonpe/models.py
-src/resultadosonpe/transforms.py
-src/resultadosonpe/widgets.py

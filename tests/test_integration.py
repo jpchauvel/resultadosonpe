@@ -15,6 +15,7 @@ from resultadosonpe.api_client import ONPEAPIError
 from resultadosonpe.app import ElectionApp
 from resultadosonpe.models import Candidate, Totals
 from resultadosonpe.transforms import prepare_chart_data
+from resultadosonpe.widgets import ElectionChart, NavigableChart
 
 
 def test_full_pipeline_presidential() -> None:
@@ -107,3 +108,141 @@ async def test_refresh_cycle_with_mocked_data() -> None:
             await pilot.press("r")
             await pilot.pause(delay=1.0)
             assert app.is_running
+
+
+@pytest.mark.asyncio
+async def test_navigable_charts_mount_with_mocked_data() -> None:
+    mock_client = MagicMock()
+    mock_client.get_candidates.side_effect = ONPEAPIError(
+        "API unavailable", status_code=503
+    )
+
+    with patch("resultadosonpe.app.ONPEClient", return_value=mock_client):
+        app = ElectionApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(delay=0.5)
+            navigable_charts = app.query(NavigableChart)
+            assert len(navigable_charts) == 3
+            for nav_chart in navigable_charts:
+                assert len(nav_chart.query(ElectionChart)) == 1
+
+
+@pytest.mark.asyncio
+async def test_chart_receives_all_candidates() -> None:
+    pres_path = pathlib.Path(
+        "tests/fixtures/onpe-api-participantes-presidencial.json"
+    )
+    tot_path = pathlib.Path(
+        "tests/fixtures/onpe-api-totales-presidencial.json"
+    )
+
+    with open(pres_path, encoding="utf-8") as f:
+        pres_data = json.load(f)
+    with open(tot_path, encoding="utf-8") as f:
+        tot_data = json.load(f)
+
+    pres_candidates = [Candidate.from_dict(d) for d in pres_data["data"]]
+    totals = Totals.from_dict(tot_data["data"])
+
+    mock_client = MagicMock()
+    mock_client.get_totals.return_value = totals
+
+    def get_candidates(election_id: int) -> list[Candidate]:
+        if election_id == 10:
+            return pres_candidates
+        return []
+
+    mock_client.get_candidates.side_effect = get_candidates
+
+    with patch("resultadosonpe.app.ONPEClient", return_value=mock_client):
+        app = ElectionApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            worker = app.action_refresh()
+            await worker.wait()
+            await pilot.pause(delay=0.5)
+            chart = app.query_one("#chart-presidential", ElectionChart)
+            assert len(chart._all_names) == len(pres_candidates)
+
+
+@pytest.mark.asyncio
+async def test_navigation_buttons_work_in_app() -> None:
+    pres_path = pathlib.Path(
+        "tests/fixtures/onpe-api-participantes-presidencial.json"
+    )
+    tot_path = pathlib.Path(
+        "tests/fixtures/onpe-api-totales-presidencial.json"
+    )
+
+    with open(pres_path, encoding="utf-8") as f:
+        pres_data = json.load(f)
+    with open(tot_path, encoding="utf-8") as f:
+        tot_data = json.load(f)
+
+    pres_candidates = [Candidate.from_dict(d) for d in pres_data["data"]]
+    totals = Totals.from_dict(tot_data["data"])
+
+    mock_client = MagicMock()
+    mock_client.get_totals.return_value = totals
+
+    def get_candidates(election_id: int) -> list[Candidate]:
+        if election_id == 10:
+            return pres_candidates
+        return []
+
+    mock_client.get_candidates.side_effect = get_candidates
+
+    with patch("resultadosonpe.app.ONPEClient", return_value=mock_client):
+        app = ElectionApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            worker = app.action_refresh()
+            await worker.wait()
+            await pilot.pause(delay=0.5)
+            chart = app.query_one("#chart-presidential", ElectionChart)
+            ws = chart._window_size
+
+            _ = await pilot.click("#nav-right-chart-presidential")
+            assert chart._offset == ws
+
+            _ = await pilot.click("#nav-left-chart-presidential")
+            assert chart._offset == 0
+
+
+@pytest.mark.asyncio
+async def test_navigation_does_not_trigger_refresh() -> None:
+    pres_path = pathlib.Path(
+        "tests/fixtures/onpe-api-participantes-presidencial.json"
+    )
+    tot_path = pathlib.Path(
+        "tests/fixtures/onpe-api-totales-presidencial.json"
+    )
+
+    with open(pres_path, encoding="utf-8") as f:
+        pres_data = json.load(f)
+    with open(tot_path, encoding="utf-8") as f:
+        tot_data = json.load(f)
+
+    pres_candidates = [Candidate.from_dict(d) for d in pres_data["data"]]
+    totals = Totals.from_dict(tot_data["data"])
+
+    mock_client = MagicMock()
+    mock_client.get_totals.return_value = totals
+
+    def get_candidates(election_id: int) -> list[Candidate]:
+        if election_id == 10:
+            return pres_candidates
+        return []
+
+    mock_client.get_candidates.side_effect = get_candidates
+
+    with patch("resultadosonpe.app.ONPEClient", return_value=mock_client):
+        app = ElectionApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            worker = app.action_refresh()
+            await worker.wait()
+            await pilot.pause(delay=0.5)
+
+            initial_count = mock_client.get_candidates.call_count
+            _ = await pilot.click("#nav-right-chart-presidential")
+            await pilot.pause(delay=0.5)
+
+            assert mock_client.get_candidates.call_count == initial_count

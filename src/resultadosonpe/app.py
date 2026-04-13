@@ -6,18 +6,26 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import VerticalScroll
+from textual.timer import Timer
 from textual.widgets import Button, Footer, Header
 
 from .api_client import ONPEAPIError, ONPEClient
 from .i18n import _
 from .models import Candidate, Totals
 from .transforms import format_timestamp, prepare_chart_data
-from .widgets import ElectionChart, ProgressHeader
+from .widgets import (
+    ElectionChart,
+    NavigableChart,
+    ProgressHeader,
+)
 
 
 @final
 class ElectionApp(App[None]):
     TITLE = "ONPE Election Results 2026"
+    _loaded: bool = False
+    _last_update_time: str = ""
+    _timer: Timer | None = None
     BINDINGS = [
         Binding("q", "quit", "Quit"),
         Binding("r", "action_refresh", "Refresh"),
@@ -33,20 +41,23 @@ class ElectionApp(App[None]):
             variant="primary",
         )
         with VerticalScroll():
-            yield ElectionChart(
+            yield NavigableChart(
                 title=_("Presidential"),
                 election_id=10,
-                id="chart-presidential",
+                chart_id="chart-presidential",
+                id="nav-presidential",
             )
-            yield ElectionChart(
+            yield NavigableChart(
                 title=_("Senators"),
                 election_id=15,
-                id="chart-senators",
+                chart_id="chart-senators",
+                id="nav-senators",
             )
-            yield ElectionChart(
+            yield NavigableChart(
                 title=_("Andean Parliament"),
                 election_id=12,
-                id="chart-parliament",
+                chart_id="chart-parliament",
+                id="nav-parliament",
             )
         yield Footer()
 
@@ -90,15 +101,35 @@ class ElectionApp(App[None]):
     ) -> None:
         self._loaded = True
         with self.batch_update():
-            chart_map = {
-                10: self.query_one("#chart-presidential", ElectionChart),
-                15: self.query_one("#chart-senators", ElectionChart),
-                12: self.query_one("#chart-parliament", ElectionChart),
+            chart_map: dict[int, tuple[str, ElectionChart]] = {
+                10: (
+                    "presidential",
+                    self.query_one(
+                        "#chart-presidential",
+                        ElectionChart,
+                    ),
+                ),
+                15: (
+                    "senators",
+                    self.query_one(
+                        "#chart-senators",
+                        ElectionChart,
+                    ),
+                ),
+                12: (
+                    "parliament",
+                    self.query_one(
+                        "#chart-parliament",
+                        ElectionChart,
+                    ),
+                ),
             }
 
-            for eid, chart in chart_map.items():
+            for eid, (suffix, chart) in chart_map.items():
                 candidates, totals = results.get(eid, ([], None))
-                names, values = prepare_chart_data(candidates)
+                names, values = prepare_chart_data(
+                    candidates, n=len(candidates)
+                )
                 progress = totals.tallied_records_pct if totals else 0.0
                 if not candidates:
                     chart.update_data([], [], 0.0)
@@ -107,6 +138,11 @@ class ElectionApp(App[None]):
                     chart.refresh()
                 else:
                     chart.update_data(names, values, progress)
+                nav = self.query_one(
+                    f"#nav-{suffix}",
+                    NavigableChart,
+                )
+                nav.update_button_states()
 
             progress_header = self.query_one("#progress", ProgressHeader)
             _candidates, presidential_totals = results.get(10, ([], None))

@@ -126,3 +126,32 @@ class TestLiveFullPipeline:
                 assert all(isinstance(v, int) for v in values)
                 if len(values) > 1:
                     assert values[0] >= values[-1]
+
+
+@e2e
+class TestLiveChartNavigation:
+    def test_paging_arithmetic_with_live_data(self) -> None:
+        _ = _get_active_process_or_skip()
+        client = ONPEClient()
+
+        for eid in (10, 15, 12):
+            candidates = client.get_candidates(eid)
+            if not candidates:
+                continue
+            names, _ = prepare_chart_data(candidates, n=len(candidates))
+            total = len(names)
+            window_size = 10
+            # Verify we can page through all data
+            offset = 0
+            pages_seen = 0
+            while offset < total:
+                end = min(offset + window_size, total)
+                window = names[offset:end]
+                assert len(window) > 0
+                assert len(window) <= window_size
+                pages_seen += 1
+                offset += window_size
+            expected_pages = (total + window_size - 1) // window_size
+            assert pages_seen == expected_pages
+            # Boundary: offset should not exceed total
+            assert offset >= total
