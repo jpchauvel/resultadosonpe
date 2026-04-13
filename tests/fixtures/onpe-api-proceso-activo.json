@@ -1,0 +1,13 @@
+{
+  "success": true,
+  "message": "",
+  "data": {
+    "id": 2,
+    "nombre": "ELECCIONES GENERALES Y PARLAMENTO ANDINO 2026",
+    "acronimo": "EG2026",
+    "fechaProceso": 1775970000000,
+    "idEleccionPrincipal": 10,
+    "tipoProcesoElectoral": "bicameralidad",
+    "activoFechaProceso": true
+  }
+}

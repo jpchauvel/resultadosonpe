@@ -1,0 +1,114 @@
+{
+  "success": true,
+  "message": "Se ejecutó correctamente la operación",
+  "data": [
+    {
+      "id": 1,
+      "nombre": "Resumen General",
+      "padre": 0,
+      "hijos": false,
+      "icono": "icon-ico_resumen_general",
+      "orden": 1,
+      "idEleccion": 0,
+      "url": "/main/resumen",
+      "esPrincipal": false,
+      "descripcion": ""
+    },
+    {
+      "id": 31,
+      "nombre": "Presidencial",
+      "padre": 0,
+      "hijos": false,
+      "icono": "icon-ico_e_presidencial",
+      "orden": 31,
+      "idEleccion": 10,
+      "url": "/main/presidenciales",
+      "esPrincipal": true,
+      "descripcion": "Elección de Fórmula Presidencial"
+    },
+    {
+      "id": 32,
+      "nombre": "Senadores",
+      "padre": 0,
+      "hijos": true,
+      "icono": "icon-ico_senadores",
+      "orden": 32,
+      "idEleccion": 0,
+      "url": "",
+      "esPrincipal": false,
+      "descripcion": ""
+    },
+    {
+      "id": 34,
+      "nombre": "Senadores distrito electoral único",
+      "padre": 32,
+      "hijos": false,
+      "icono": "icon-ico-senado_33",
+      "orden": 33,
+      "idEleccion": 15,
+      "url": "/main/senadores-distrito-nacional-unico",
+      "esPrincipal": false,
+      "descripcion": "Elección Cámara de Senadores - Distrito Electoral Único (Nacional)"
+    },
+    {
+      "id": 33,
+      "nombre": "Senadores distrito electoral múltiple",
+      "padre": 32,
+      "hijos": false,
+      "icono": "icon-ico-senado_27",
+      "orden": 34,
+      "idEleccion": 14,
+      "url": "/main/senadores-distrito-electoral-multiple",
+      "esPrincipal": false,
+      "descripcion": "Elección Cámara de Senadores - Distrito Electoral Múltiple (Regional)"
+    },
+    {
+      "id": 35,
+      "nombre": "Diputados",
+      "padre": 0,
+      "hijos": false,
+      "icono": "icon-ico_e_diputados",
+      "orden": 35,
+      "idEleccion": 13,
+      "url": "/main/diputados",
+      "esPrincipal": false,
+      "descripcion": "Elección Cámara de Diputados"
+    },
+    {
+      "id": 36,
+      "nombre": "Parlamento Andino",
+      "padre": 0,
+      "hijos": false,
+      "icono": "icon-ico_e_parlamento",
+      "orden": 36,
+      "idEleccion": 12,
+      "url": "/main/parlamento-andino",
+      "esPrincipal": false,
+      "descripcion": "Elección Parlamento Andino"
+    },
+    {
+      "id": 51,
+      "nombre": "Participación Ciudadana",
+      "padre": 0,
+      "hijos": false,
+      "icono": "icon-ico-participacion2",
+      "orden": 51,
+      "idEleccion": 0,
+      "url": "/main/participacion-ciudadana",
+      "esPrincipal": false,
+      "descripcion": "Participación ciudadana"
+    },
+    {
+      "id": 52,
+      "nombre": "Actas",
+      "padre": 0,
+      "hijos": false,
+      "icono": "icon-ico_menu_actas",
+      "orden": 52,
+      "idEleccion": 0,
+      "url": "/main/actas",
+      "esPrincipal": false,
+      "descripcion": "Actas"
+    }
+  ]
+}
