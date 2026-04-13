@@ -106,3 +106,18 @@ All feature files have valid Gherkin syntax (Feature:, Scenario:, Given, When, T
 - All HTTP interactions are mocked via injected `http` mock; tests never hit live ONPE endpoints.
 - Keep fixture-based assertions aligned with BDD expectations (36 presidential participantes, typed model parsing).
 - Verify request contract explicitly in tests (endpoint paths, headers, retry config) alongside parsing and error paths.
+
+## [2026-04-12] Task: T6 - BDD Step Definitions
+
+### pytest-bdd binding contract
+- `scenarios("<feature>.feature")` in each `features/test_*.py` cleanly auto-generates scenario tests without relying on `features/conftest.py`.
+- Step decorators must match feature text exactly (including punctuation and capitalization), especially quoted literals and ellipsis `…`.
+
+### Shared state pattern for BDD steps
+- A simple `context` fixture (`dict`) works well to carry raw payloads, parsed results, and captured exceptions between Given/When/Then.
+- For parsing scenarios, capturing parse exceptions in `context["error"]` enables explicit `Then no error should be raised` assertions.
+
+### Error-handling BDD approach
+- For HTTP behavior scenarios, inject a mocked `http` into `ONPEClient(http=...)` and drive behavior through `client.get_participantes(...)`.
+- Simulated timeout via `urllib3.exceptions.MaxRetryError` is wrapped by client logic as `ONPEAPIError(status_code=None)`.
+- “No unhandled exception should propagate” can be validated by catching expected domain errors in step functions and asserting the handler path completed.
