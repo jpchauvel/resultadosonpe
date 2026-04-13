@@ -121,3 +121,44 @@ All feature files have valid Gherkin syntax (Feature:, Scenario:, Given, When, T
 - For HTTP behavior scenarios, inject a mocked `http` into `ONPEClient(http=...)` and drive behavior through `client.get_participantes(...)`.
 - Simulated timeout via `urllib3.exceptions.MaxRetryError` is wrapped by client logic as `ONPEAPIError(status_code=None)`.
 - “No unhandled exception should propagate” can be validated by catching expected domain errors in step functions and asserting the handler path completed.
+
+## [2026-04-12] Task: T7 - Election Bar Chart Widget
+
+### plotext.text() gotcha
+- `plt.text(x, y, label)` in plotext tries to parse the y-coordinate as a date string, causing `ValueError` if it doesn't match `%d/%m/%Y`. Cannot use `plt.text()` for arbitrary placeholder text.
+- Workaround for empty data placeholder: use `plt.title("Chart Title\nEsperando datos...")` which renders in the title area without coordinate parsing.
+
+### Textual Static widget content access
+- In Textual 1.x, `Static.renderable` does not exist. Use `header.content` (a property) to access the current text content of a Static widget after calling `update()`.
+- `Static.update(new_content)` sets `content` property immediately; can be verified in tests without waiting for a render cycle.
+
+### Textual pilot testing conventions
+- Avoid naming test app classes `TestApp` — pytest collects classes prefixed with `Test` as test classes and warns about `__init__`. Use `WidgetTestApp` or similar.
+- `await pilot.pause()` ensures pending UI updates are processed before assertions.
+- `pilot.app.query_one(WidgetClass)` is the standard way to access mounted widgets.
+
+### PlotextPlot subclass pattern
+- `PlotextPlot` provides `self.plt` for plotext operations and `self.refresh()` to trigger re-render.
+- Always call `self.plt.clear_data()` FIRST before any chart update to prevent ghost data accumulation.
+- Use `orientation="h"` for horizontal bar charts for readability with long candidate names.
+
+### Test results
+- 4 widget tests + 55 existing tests = 59 total, all passing.
+
+
+## [2026-04-12] Task: T8 - Main TUI App with Auto-Refresh
+
+### Textual worker + UI thread pattern
+- In Textual 8.2.3, import decorator as `from textual import work` (not `from textual.worker import work`).
+- Keep HTTP calls inside `@work(thread=True)` to avoid blocking the UI event loop (`ONPEClient` is synchronous via urllib3).
+- Use `self.call_from_thread(...)` to route worker results/errors back to safe main-thread UI updates.
+
+### Multi-widget update synchronization
+- Updating the 3 election charts plus progress header inside `with self.batch_update():` avoids flicker and partial repaint states.
+- `prepare_chart_data(participantes)` plugs directly into `ElectionChart.update_data(names, values, progress)`.
+- For app-level progress, using presidential totals (`id=10`) with `format_timestamp(totales.fecha_actualizacion)` keeps header formatting consistent.
+
+### App/test integration gotchas
+- For package-layout repos (`src/`), ad-hoc `uv run python -c ...` checks may need `PYTHONPATH=src` unless package is installed.
+- Pyright compatibility in Textual app class improved by marking class `@final`, using `@override` on `compose`/`action_quit`, and handling unused worker/timer return values explicitly via `_ = ...`.
+- Async pilot test can safely verify `action_refresh()` by patching `resultadosonpe.app.ONPEClient`, invoking the action, and awaiting `worker.wait()`.

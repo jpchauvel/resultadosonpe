@@ -1,1 +1,4 @@
-print("resultadosonpe")
+from .app import ElectionApp
+
+
+ElectionApp().run()
