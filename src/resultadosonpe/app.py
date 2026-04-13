@@ -126,18 +126,17 @@ class ElectionApp(App[None]):
             }
 
             for eid, (suffix, chart) in chart_map.items():
-                candidates, totals = results.get(eid, ([], None))
-                names, values = prepare_chart_data(
+                candidates, _totals = results.get(eid, ([], None))
+                names, values, pcts = prepare_chart_data(
                     candidates, n=len(candidates)
                 )
-                progress = totals.tallied_records_pct if totals else 0.0
                 if not candidates:
-                    chart.update_data([], [], 0.0)
+                    chart.update_data([], [])
                     no_data = _("No nationwide data")
                     chart.plt.title(chart.chart_title + "\n" + no_data)
                     chart.refresh()
                 else:
-                    chart.update_data(names, values, progress)
+                    chart.update_data(names, values, pcts)
                 nav = self.query_one(
                     f"#nav-{suffix}",
                     NavigableChart,

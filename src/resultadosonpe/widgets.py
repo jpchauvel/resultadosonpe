@@ -28,6 +28,7 @@ class ElectionChart(PlotextPlot):
         self.election_id: int = election_id
         self._all_names: list[str] = []
         self._all_values: list[float | int] = []
+        self._all_pcts: list[float] = []
         self._offset: int = 0
 
     @property
@@ -42,11 +43,11 @@ class ElectionChart(PlotextPlot):
         self,
         names: Sequence[str],
         values: Sequence[float | int],
-        progress: float = 0.0,
+        pcts: Sequence[float] = (),
     ) -> None:
-        del progress
         self._all_names = list(names)
         self._all_values = list(values)
+        self._all_pcts = list(pcts)
         self._offset = 0
         self._render_window()
 
@@ -54,6 +55,7 @@ class ElectionChart(PlotextPlot):
         end = self._offset + self._window_size
         window_names = self._all_names[self._offset : end]
         window_values = self._all_values[self._offset : end]
+        window_pcts = self._all_pcts[self._offset : end]
         total = len(self._all_names)
         self.plt.clear_data()
         if window_names and window_values:
@@ -62,11 +64,25 @@ class ElectionChart(PlotextPlot):
             self.plt.title(
                 f"{self.chart_title} ({start_label}-{end_label} / {total})"
             )
+            reversed_names = window_names[::-1]
+            reversed_values = window_values[::-1]
+            reversed_pcts = window_pcts[::-1]
             self.plt.bar(
-                window_names[::-1],
-                window_values[::-1],
+                reversed_names,
+                reversed_values,
                 orientation="horizontal",
             )
+            if reversed_pcts:
+                max_val = max(reversed_values)
+                offset = max_val * 0.02 if max_val else 0
+                for i, pct in enumerate(reversed_pcts):
+                    self.plt.text(
+                        f"{pct:.2f}%",
+                        x=reversed_values[i] + offset,
+                        y=i + 1,
+                        alignment="left",
+                    )
+                self.plt.xlim(0, max(reversed_values) * 1.15)
         else:
             self.plt.title(self.chart_title + "\n" + _("Awaiting data..."))
         self.refresh()

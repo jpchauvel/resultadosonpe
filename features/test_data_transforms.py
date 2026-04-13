@@ -13,6 +13,7 @@ from resultadosonpe.models import Candidate
 from resultadosonpe.transforms import (
     extract_display_name,
     format_percentage,
+    prepare_chart_data,
     top_n,
     truncate_name,
 )
@@ -176,3 +177,27 @@ def then_result_shorter_than_full_name(
 @then('the result should be "24.71%"')
 def then_result_equals_24_71(context: dict[str, Any]) -> None:
     assert context["result"] == "24.71%"
+
+
+@when("chart data is prepared for 10 candidates")
+def when_chart_data_prepared(context: dict[str, Any]) -> None:
+    labels, values, pcts = prepare_chart_data(context["candidates"], n=10)
+    context["labels"] = labels
+    context["values"] = values
+    context["pcts"] = pcts
+
+
+@then("the chart data should contain 10 labels")
+def then_10_labels(context: dict[str, Any]) -> None:
+    assert len(context["labels"]) == 10
+
+
+@then("the chart data should contain 10 values")
+def then_10_values(context: dict[str, Any]) -> None:
+    assert len(context["values"]) == 10
+
+
+@then("the chart data should contain 10 percentages")
+def then_10_percentages(context: dict[str, Any]) -> None:
+    assert len(context["pcts"]) == 10
+    assert all(isinstance(p, float) for p in context["pcts"])

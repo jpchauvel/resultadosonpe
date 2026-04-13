@@ -37,3 +37,10 @@ Feature: Data Transformation for Chart Display
     Given a vote percentage value of 24.707
     When formatted as a display percentage
     Then the result should be "24.71%"
+
+  Scenario: Prepare chart data includes percentages
+    Given presidential results with 36 candidates
+    When chart data is prepared for 10 candidates
+    Then the chart data should contain 10 labels
+    And the chart data should contain 10 values
+    And the chart data should contain 10 percentages

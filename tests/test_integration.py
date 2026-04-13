@@ -25,9 +25,10 @@ def test_full_pipeline_presidential() -> None:
     with open(fixture_path, encoding="utf-8") as f:
         data = json.load(f)
     candidates = [Candidate.from_dict(d) for d in data["data"]]
-    names, values = prepare_chart_data(candidates, n=10)
+    names, values, pcts = prepare_chart_data(candidates, n=10)
     assert len(names) == 10
     assert len(values) == 10
+    assert len(pcts) == 10
     assert all(isinstance(v, int | float) for v in values)
     assert values[0] >= values[-1]
 
@@ -45,7 +46,7 @@ def test_full_pipeline_all_elections() -> None:
         with open(fixture_path, encoding="utf-8") as f:
             data = json.load(f)
         candidates = [Candidate.from_dict(d) for d in data["data"]]
-        names, values = prepare_chart_data(candidates, n=10)
+        names, values, _pcts = prepare_chart_data(candidates, n=10)
         assert len(names) <= 10, f"{election_name}: too many names"
         assert len(names) == len(values), f"{election_name}: mismatch"
 

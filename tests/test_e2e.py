@@ -118,8 +118,9 @@ class TestLiveFullPipeline:
 
         for eid in (10, 15, 12):
             candidates = client.get_candidates(eid)
-            names, values = prepare_chart_data(candidates)
+            names, values, pcts = prepare_chart_data(candidates)
             assert len(names) == len(values)
+            assert len(pcts) == len(names)
             if candidates:
                 assert len(names) <= 10
                 assert all(isinstance(n, str) for n in names)
@@ -138,7 +139,7 @@ class TestLiveChartNavigation:
             candidates = client.get_candidates(eid)
             if not candidates:
                 continue
-            names, _ = prepare_chart_data(candidates, n=len(candidates))
+            names, _, _pcts = prepare_chart_data(candidates, n=len(candidates))
             total = len(names)
             window_size = 10
             offset = 0
@@ -167,7 +168,9 @@ class TestLiveBarOrderForRendering:
             candidates = client.get_candidates(eid)
             if len(candidates) < 2:
                 continue
-            names, values = prepare_chart_data(candidates, n=len(candidates))
+            names, values, _epcts = prepare_chart_data(
+                candidates, n=len(candidates)
+            )
             assert values == sorted(values, reverse=True)
             window = values[:10]
             reversed_window = window[::-1]

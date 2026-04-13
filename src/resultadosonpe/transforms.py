@@ -40,8 +40,9 @@ def format_timestamp(dt: datetime) -> str:
 def prepare_chart_data(
     candidates: list[Candidate],
     n: int = 10,
-) -> tuple[list[str], list[int]]:
+) -> tuple[list[str], list[int], list[float]]:
     top_candidates = top_n(candidates, n=n)
     labels = [extract_display_name(c) for c in top_candidates]
     values = [c.total_valid_votes for c in top_candidates]
-    return labels, values
+    pcts = [c.valid_votes_pct for c in top_candidates]
+    return labels, values, pcts

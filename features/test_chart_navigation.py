@@ -43,10 +43,12 @@ def _update_chart_data(
     chart: ElectionChart,
     names: list[str],
     values: list[int],
+    pcts: list[float] | None = None,
 ) -> None:
     """Update chart data without triggering Textual refresh."""
     chart._all_names = names
     chart._all_values = [float(v) for v in values]
+    chart._all_pcts = pcts if pcts is not None else []
     chart._offset = 0
 
 
@@ -90,11 +92,11 @@ def given_8_candidates(context: dict[str, Any]) -> None:
 
 @when("the chart displays the data")
 def when_chart_displays_data(context: dict[str, Any]) -> None:
-    names, values = prepare_chart_data(
+    names, values, pcts = prepare_chart_data(
         context["candidates"],
         n=len(context["candidates"]),
     )
-    _update_chart_data(context["chart"], names, values)
+    _update_chart_data(context["chart"], names, values, pcts)
 
 
 @when("the user scrolls right")
@@ -117,8 +119,8 @@ def when_user_scrolls_right_3_times(context: dict[str, Any]) -> None:
 @when("new data with 15 candidates is loaded")
 def when_new_data_loaded(context: dict[str, Any]) -> None:
     candidates = [_candidate(f"PARTY {i}", 100 - i) for i in range(1, 16)]
-    names, values = prepare_chart_data(candidates, n=len(candidates))
-    _update_chart_data(context["chart"], names, values)
+    names, values, pcts = prepare_chart_data(candidates, n=len(candidates))
+    _update_chart_data(context["chart"], names, values, pcts)
 
 
 @then("the chart should show candidates 1 through 10")

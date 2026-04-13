@@ -182,21 +182,41 @@ class TestFormatting:
 
 
 class TestPrepareChartData:
-    def test_returns_labels_and_values(self) -> None:
+    def test_returns_labels_values_and_pcts(self) -> None:
         candidates = _build_candidates(
             "onpe-api-participantes-presidencial.json"
         )
 
-        labels, values = prepare_chart_data(candidates, n=10)
+        labels, values, pcts = prepare_chart_data(candidates, n=10)
 
         assert len(labels) == 10
         assert len(values) == 10
+        assert len(pcts) == 10
         assert values == sorted(values, reverse=True)
         assert all(isinstance(label, str) for label in labels)
         assert all(isinstance(value, int) for value in values)
+        assert all(isinstance(p, float) for p in pcts)
 
     def test_handles_empty_input(self) -> None:
-        labels, values = prepare_chart_data([], n=10)
+        labels, values, pcts = prepare_chart_data([], n=10)
 
         assert labels == []
         assert values == []
+        assert pcts == []
+
+    def test_pcts_match_candidate_valid_votes_pct(
+        self,
+    ) -> None:
+        candidates = _build_candidates(
+            "onpe-api-participantes-presidencial.json"
+        )
+
+        _, _, pcts = prepare_chart_data(candidates, n=10)
+
+        top_candidates = sorted(
+            candidates,
+            key=lambda c: c.total_valid_votes,
+            reverse=True,
+        )[:10]
+        expected = [c.valid_votes_pct for c in top_candidates]
+        assert pcts == expected
