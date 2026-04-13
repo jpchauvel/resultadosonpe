@@ -1,3 +1,9 @@
+"""Widgets for the ONPE TUI application.
+
+This module provides the UI components for displaying election results
+and progress information using the Textual framework and plotext.
+"""
+
 from __future__ import annotations
 
 from textual.widgets import Static
@@ -13,15 +19,17 @@ class ElectionChart(PlotextPlot):
     def update_data(
         self,
         names: list[str],
-        values: list[int],
+        values: list[float],
         progress: float = 0.0,
     ) -> None:
         self.plt.clear_data()
         self.plt.title(self.chart_title)
+
         if names and values:
             self.plt.bar(names, values, orientation="h")
         else:
             self.plt.title(self.chart_title + "\nEsperando datos...")
+
         self.refresh()
 
 
@@ -37,7 +45,16 @@ class ProgressHeader(Static):
         total_actas: int,
         last_update: str,
     ) -> None:
-        self.update(
-            f"{proceso_nombre} | Actas: {contabilizadas}/{total_actas}"
-            f" ({actas_pct:.1f}%) | Actualizado: {last_update}"
-        )
+        if actas_pct == 0.0:
+            self.update(
+                f"[bold]{proceso_nombre}[/bold] | "
+                f"Conteo no iniciado | "
+                f"Actualizado: [bold]{last_update}[/bold]"
+            )
+        else:
+            self.update(
+                f"[bold]{proceso_nombre}[/bold] | "
+                f"Actas: [bold]{contabilizadas}[/bold]/{total_actas} "
+                f"([bold]{actas_pct:.1f}%[/bold]) | "
+                f"Actualizado: [bold]{last_update}[/bold]"
+            )

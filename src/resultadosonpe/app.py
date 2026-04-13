@@ -45,6 +45,7 @@ class ElectionApp(App[None]):
         yield Footer()
 
     def on_mount(self) -> None:
+        self._loaded: bool = False
         _ = self.set_interval(30, self.action_refresh)
         _ = self.action_refresh()
 
@@ -70,6 +71,7 @@ class ElectionApp(App[None]):
         self,
         results: dict[int, tuple[list[Participante], Totales | None]],
     ) -> None:
+        self._loaded = True
         with self.batch_update():
             chart_map = {
                 10: self.query_one("#chart-presidencial", ElectionChart),
@@ -81,7 +83,12 @@ class ElectionApp(App[None]):
                 participantes, totales = results.get(election_id, ([], None))
                 names, values = prepare_chart_data(participantes)
                 progress = totales.actas_contabilizadas if totales else 0.0
-                chart.update_data(names, values, progress)
+                if not participantes:
+                    chart.update_data([], [], 0.0)
+                    chart.plt.title(chart.chart_title + "\nSin datos a nivel nacional")
+                    chart.refresh()
+                else:
+                    chart.update_data(names, values, progress)
 
             progress_header = self.query_one("#progress", ProgressHeader)
             _, presidential_totales = results.get(10, ([], None))
@@ -100,7 +107,10 @@ class ElectionApp(App[None]):
 
     def _update_error(self, msg: str) -> None:
         progress_header = self.query_one("#progress", ProgressHeader)
-        progress_header.update(f"Error de conexión: {msg}")
+        if self._loaded:
+            progress_header.update(f"⚠ Datos desactualizados | Error: {msg}")
+        else:
+            progress_header.update("Conectando a ONPE...")
 
     @override
     async def action_quit(self) -> None:
